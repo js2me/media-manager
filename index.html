@@ -4,9 +4,16 @@
     <meta charset="utf-8" />
     <meta name="google" content="notranslate" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Photo Library</title>
+    <style>
+      html { background-color: #fff; color-scheme: light; }
+      @media (prefers-color-scheme: dark) {
+        html { background-color: #000; color-scheme: dark; }
+      }
+    </style>
   </head>
-  <body style="margin: 0">
+  <body>
     <div id="app"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>

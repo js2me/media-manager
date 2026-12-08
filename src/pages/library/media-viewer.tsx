@@ -3,6 +3,7 @@ import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Minus, Plus, Scan } from "lucide-solid";
 import { mediaUrl, type Media } from "../../entities/media";
 import { t } from "../../shared/i18n";
+import "./media-viewer.css";
 
 export function MediaViewer(props: { item: Media; device: string; photos: ViewerPhotos }) {
   let playback: "original" | "segments" | "stream" = "original";
@@ -95,7 +96,7 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
   if (props.item.kind === "photo") {
     const image = props.photos.get(mediaUrl(props.device, props.item), true);
     photo = image;
-    image.className = "full";
+    image.className = "viewer-image";
     image.alt = props.item.name;
     image.draggable = false;
     const loaded = () => setDimensions({ width: image.naturalWidth, height: image.naturalHeight });
@@ -167,12 +168,16 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
           drag = undefined;
         }}
       >
-        <Show when={!failed()} fallback={<p>{t("previewError")}</p>}>
+        <Show
+          when={!failed()}
+          fallback={<p class="viewer-error" role="alert">{t("previewError")}</p>}
+        >
           <Show
             when={props.item.kind === "photo"}
             fallback={
               <>
                 <video
+                  aria-label={props.item.name}
                   autoplay
                   controls
                   playsinline
@@ -191,7 +196,7 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
                   onError={(e) => useCompatible(e.currentTarget)}
                 />
                 <Show when={preparing()}>
-                  <span class="video-status" role="status">
+                  <span class="viewer-status" role="status">
                     {t("preparingVideo")}
                   </span>
                 </Show>
@@ -205,6 +210,7 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
       <Show when={props.item.kind === "photo" && !failed()}>
         <div class="viewer-scale">
           <button
+            type="button"
             disabled={zoom() <= 1}
             aria-label={t("zoomOut")}
             title={t("zoomOut")}
@@ -214,6 +220,7 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
           </button>
           <output>{Number(zoom().toFixed(2))}×</output>
           <button
+            type="button"
             disabled={!dimensions().width || zoom() >= 8}
             aria-label={t("zoomIn")}
             title={t("zoomIn")}
@@ -222,6 +229,7 @@ export function MediaViewer(props: { item: Media; device: string; photos: Viewer
             <Plus size={18} />
           </button>
           <button
+            type="button"
             disabled={zoom() === 1}
             aria-label={t("fit")}
             title={t("fit")}

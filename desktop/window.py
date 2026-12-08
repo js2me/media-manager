@@ -6,6 +6,20 @@ from threading import Thread
 from gi.repository import GLib, Gtk, WebKit2
 
 
+def _sync_web_background(view):
+    # Match the gallery canvas while WebKit is still loading the page.
+    style = view.get_style_context()
+    found, color = style.lookup_color("theme_bg_color")
+    if not found:
+        color = style.get_color(Gtk.StateFlags.NORMAL)
+    dark_color = 0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue < 0.5
+    dark_theme = dark_color if found else not dark_color
+
+    background = view.get_background_color()
+    background.parse("#000000" if dark_theme else "#ffffff")
+    view.set_background_color(background)
+
+
 def show_window(window, url):
     settings = WebKit2.Settings()
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
@@ -32,8 +46,10 @@ def show_window(window, url):
 
     web = WebKit2.WebView()
     web.connect("notify::title", lambda view, _: window.set_title(view.get_title() or "Photo Library"))
-    web.load_uri(url)
     window.add(web)
+    web.connect("style-updated", _sync_web_background)
+    _sync_web_background(web)
+    web.load_uri(url)
     window.connect("destroy", Gtk.main_quit)
     window.show_all()
     Gtk.main()

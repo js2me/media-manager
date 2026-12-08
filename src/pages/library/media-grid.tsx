@@ -10,9 +10,7 @@ import {
 } from "solid-js";
 import type { Media } from "../../entities/media";
 
-const cardHeight = 182;
-const gap = 16;
-const rowHeight = cardHeight + gap;
+const gap = 6;
 const bufferRows = 2;
 
 export function MediaGrid(props: {
@@ -23,13 +21,15 @@ export function MediaGrid(props: {
 }) {
   let grid!: HTMLDivElement;
   const [columns, setColumns] = createSignal(1);
+  const [tileSize, setTileSize] = createSignal(0);
+  const rowHeight = () => tileSize() + gap;
   const [firstRow, setFirstRow] = createSignal(0);
   const [rowCount, setRowCount] = createSignal(1);
   let reset: (() => void) | undefined;
 
   onMount(() => {
     const pane = grid.closest("main")!;
-    const narrow = window.matchMedia("(max-width: 600px)");
+    const narrow = window.matchMedia("(max-width: 680px)");
     let scroller: Element = pane;
     let origin = 0,
       height = 0,
@@ -40,10 +40,11 @@ export function MediaGrid(props: {
     let initialized = false;
 
     function updateRows(offset: number, force: boolean) {
-      const top = Math.max(0, Math.floor(offset / rowHeight));
+      const stride = rowHeight();
+      const top = Math.max(0, Math.floor(offset / stride));
       const bottom = Math.max(
         top + 1,
-        Math.ceil((offset + height) / rowHeight),
+        Math.ceil((offset + height) / stride),
       );
       // Keep several rows ready on both sides. Native scrolling between them
       // needs neither a DOM update nor a synchronous layout measurement.
@@ -54,7 +55,7 @@ export function MediaGrid(props: {
       ) {
         const first = Math.max(0, top - bufferRows);
         setFirstRow(first);
-        setRowCount(Math.ceil(height / rowHeight) + 1 + 2 * bufferRows);
+        setRowCount(Math.ceil(height / stride) + 1 + 2 * bufferRows);
       }
     }
 
@@ -65,7 +66,7 @@ export function MediaGrid(props: {
         const offset = scroller.scrollTop - origin;
         if (offset === lastOffset) return;
         lastOffset = offset;
-        anchor = Math.max(0, Math.floor(offset / rowHeight)) * columns();
+        anchor = Math.max(0, Math.floor(offset / rowHeight())) * columns();
         batch(() => updateRows(offset, false));
       });
     }
@@ -80,32 +81,37 @@ export function MediaGrid(props: {
         : pane.getBoundingClientRect().top + pane.clientTop;
       origin = rect.top - paneTop + scroller.scrollTop;
       height = narrow.matches ? window.innerHeight : pane.clientHeight;
-      const cols = Math.max(1, Math.floor((rect.width + gap) / (165 + gap)));
+      const minTileSize = narrow.matches ? 104 : 164;
+      const cols = Math.max(1, Math.floor((rect.width + gap) / (minTileSize + gap)));
+      const size = Math.max(0, (rect.width - (cols - 1) * gap) / cols);
+      const nextStride = size + gap;
+      const oldStride = rowHeight();
       const reflow =
-        initialized && (cols !== columns() || oldScroller !== scroller);
+        initialized && (cols !== columns() || nextStride !== oldStride || oldScroller !== scroller);
       const preserve = reflow && lastOffset >= 0;
       const offset = preserve
-        ? Math.floor(Math.min(anchor, Math.max(0, props.count - 1)) / cols) *
-            rowHeight +
-          (lastOffset % rowHeight)
+        ? (Math.floor(Math.min(anchor, Math.max(0, props.count - 1)) / cols) +
+            (lastOffset % oldStride) / oldStride) * nextStride
         : scroller.scrollTop - origin;
       batch(() => {
         setColumns(cols);
+        setTileSize(size);
         updateRows(offset, true);
       });
       if (preserve) scroller.scrollTop = origin + offset;
       lastOffset = scroller.scrollTop - origin;
       if (!preserve)
-        anchor = Math.max(0, Math.floor(lastOffset / rowHeight)) * cols;
+        anchor = Math.max(0, Math.floor(lastOffset / nextStride)) * cols;
       initialized = true;
     }
     function scheduleLayout() {
       if (!layoutFrame) layoutFrame = requestAnimationFrame(layout);
     }
     reset = () => {
-      scroller.scrollTop = 0;
+      if (scroller.scrollTop > origin)
+        scroller.scrollTop = scroller === pane ? 0 : origin;
       anchor = 0;
-      lastOffset = -origin;
+      lastOffset = scroller.scrollTop - origin;
       batch(() => updateRows(lastOffset, true));
     };
     layout();
@@ -113,6 +119,8 @@ export function MediaGrid(props: {
     observer.observe(pane);
     // Header wrapping, scan notices and the toolbar can move the grid.
     observer.observe(grid.parentElement!);
+    // On mobile the sidebar is above the grid in the document's scroll flow.
+    if (pane.previousElementSibling) observer.observe(pane.previousElementSibling);
     window.addEventListener("resize", scheduleLayout);
     pane.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -149,8 +157,9 @@ export function MediaGrid(props: {
       ref={grid}
       class="grid"
       style={{
+        "--tile-gap": gap + "px",
         height:
-          Math.max(0, Math.ceil(props.count / columns()) * rowHeight - gap) +
+          Math.max(0, Math.ceil(props.count / columns()) * rowHeight() - gap) +
           "px",
       }}
     >
@@ -159,8 +168,8 @@ export function MediaGrid(props: {
           <div
             class="grid-row"
             style={{
-              top: row * rowHeight + "px",
-              height: cardHeight + "px",
+              top: row * rowHeight() + "px",
+              height: tileSize() + "px",
               "grid-template-columns": `repeat(${columns()},minmax(0,1fr))`,
             }}
           >

@@ -32,7 +32,7 @@ export function EventsNav(props: { model: LibraryModel }) {
       <CalendarDays size={15} />{/^\d{4}$/.test(key) ? t("wholeYear") : eventLabel(key, short)}<small>{vm.eventCount(key)}</small>
     </button>
   );
-  return <details open>
+  return <details>
     <summary>{t("events")}</summary>
     <nav class="event-tree" aria-label={t("events")}>
       <For each={[...groups().keys()]}>{year => <details>

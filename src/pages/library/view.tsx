@@ -10,21 +10,19 @@ import { useCreateViewModel } from "mobx-view-model-solid";
 import {
   Aperture,
   Camera,
-  ChevronRight,
   ChevronLeft,
+  ChevronRight,
   CircleHelp,
   Film,
   Folder,
   Grid2X2,
   Image as ImageIcon,
-  Images,
   Play,
   RefreshCw,
   LoaderCircle,
   Settings,
   Smartphone,
   HardDrive,
-  Usb,
   X,
 } from "lucide-solid";
 import { locale, t } from "../../shared/i18n";
@@ -58,14 +56,14 @@ function Tile(props: { item: Media; device: string; open: () => void }) {
     }
   }
   return (
-    <button class="tile" onClick={props.open}>
-      <div class="thumb">
+    <button class="tile" aria-label={props.item.name} title={props.item.name} onClick={props.open}>
+      <span class="thumb">
         <Show when={!loaded()}>
           <span class="thumb-placeholder" aria-hidden="true">
             {props.item.kind === "video" ? (
-              <Film size={24} />
+              <Film size={20} />
             ) : (
-              <ImageIcon size={24} />
+              <ImageIcon size={20} />
             )}
           </span>
         </Show>
@@ -79,10 +77,9 @@ function Tile(props: { item: Media; device: string; open: () => void }) {
           onError={retry}
         />
         <Show when={props.item.kind === "video"}>
-          <Play class="play" size={20} />
+          <span class="tile-play" aria-hidden="true"><Play size={12} fill="currentColor" /></span>
         </Show>
-      </div>
-      <span title={props.item.name}>{props.item.name}</span>
+      </span>
     </button>
   );
 }
@@ -159,11 +156,9 @@ export function LibraryPage() {
   ] as const;
   return (
     <div class="shell">
-      <aside>
+      <aside class="sidebar">
         <div class="brand">
-          <span>
-            <Aperture size={25} />
-          </span>
+          <Aperture size={21} aria-hidden="true" />
           {t("brand")}
         </div>
         <div class="device-picker">
@@ -177,8 +172,7 @@ export function LibraryPage() {
             onChange={(id) => { if (id !== s.selected) void vm.select(id); }}
           />
         </div>
-        <h3>{t("library")}</h3>
-        <nav>
+        <nav class="library-nav" aria-label={t("library")}>
           <For each={filters}>
             {(f) => (
               <button
@@ -186,7 +180,7 @@ export function LibraryPage() {
                 classList={{ active: s.filter === f.id && !s.folder && !s.event }}
                 onClick={() => vm.patch({ filter: f.id, folder: "", event: "" })}
               >
-                <f.icon size={18} />
+                <f.icon size={16} aria-hidden="true" />
                 {t(f.id)}
               </button>
             )}
@@ -194,70 +188,74 @@ export function LibraryPage() {
         </nav>
         <Show when={s.folders.length}>
           <div class="browse-tree">
-          <EventsNav model={vm} />
-          <details><summary>{t("folders")}</summary>
-          <nav class="folders" aria-label={t("folders")}>
-            <For each={s.folders}>
-              {(f) => (
-                <button
-                  aria-pressed={s.folder === f}
-                  classList={{ active: s.folder === f }}
-                  title={f}
-                  onClick={() => vm.patch({ folder: f, event: "", filter: "all" })}
-                >
-                  <Folder size={16} />
-                  <span class="folder-label">
-                    <span>{folderName(f, t("root"))}</span>
-                    <Show when={contexts().get(f)}>
-                      {(context) => <small>{context()}</small>}
-                    </Show>
-                  </span>
-                </button>
-              )}
-            </For>
-          </nav>
-          </details>
+            <EventsNav model={vm} />
+            <details>
+              <summary>{t("folders")}</summary>
+              <nav class="folders" aria-label={t("folders")}>
+                <For each={s.folders}>
+                  {(f) => (
+                    <button
+                      aria-pressed={s.folder === f}
+                      classList={{ active: s.folder === f }}
+                      title={f}
+                      onClick={() => vm.patch({ folder: f, event: "", filter: "all" })}
+                    >
+                      <Folder size={15} aria-hidden="true" />
+                      <span class="folder-label">
+                        <span>{folderName(f, t("root"))}</span>
+                        <Show when={contexts().get(f)}>
+                          {(context) => <small>{context()}</small>}
+                        </Show>
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </nav>
+            </details>
           </div>
         </Show>
-        <button class="help" onClick={() => settings.showModal()}>
-          <Settings size={17} />
-          {t("settings")}
-        </button>
-        <button class="help secondary-help" onClick={openHelp}>
-          <CircleHelp size={17} />
-          {t("help")}
-        </button>
+        <div class="sidebar-actions">
+          <button aria-label={t("settings")} title={t("settings")} onClick={() => settings.showModal()}>
+            <Settings size={17} aria-hidden="true" />
+            <span>{t("settings")}</span>
+          </button>
+          <button aria-label={t("help")} title={t("help")} onClick={openHelp}>
+            <CircleHelp size={17} aria-hidden="true" />
+            <span>{t("help")}</span>
+          </button>
+        </div>
       </aside>
       <main>
-        <Show when={s.busy}>
-          <div class="scan-status" role="status" title={s.scanFolder || undefined}>
-            <LoaderCircle class="spin" size={15} aria-hidden="true" />
-            <span>{t("reading")}</span>
-            <Show when={s.scanFolder}>
-              <span class="scan-folder">{folderName(s.scanFolder, t("root"))}</span>
-            </Show>
-          </div>
-        </Show>
-        <header>
-          <div class="location">
-            <Images size={16} />
-            <span>{t("library")}</span>
-            <ChevronRight size={14} />
-            <strong title={s.folder || undefined}>{heading()}</strong>
-          </div>
-          <TransferDialog model={vm} />
-          <button
-            class="refresh"
-            disabled={s.busy}
-            onClick={() => void vm.discover(true)}
-          >
-            <RefreshCw size={15} />
-            {t("refresh")}
-          </button>
-        </header>
         <section class="content">
-          <h1>{heading()}</h1>
-          <p class="subtitle">{device() ? device()!.name : t("subtitle")}</p>
+          <header class="gallery-header">
+            <div class="gallery-heading">
+              <h1 title={s.folder || undefined}>{heading()}</h1>
+              <div class="gallery-meta">
+                <Show when={s.busy} fallback={
+                  <Show when={device()?.mounted}>
+                    <span>{t("files")} · {new Intl.NumberFormat(locale.language).format(vm.selection.length)}</span>
+                  </Show>
+                }>
+                  <span class="scan-status" role="status" title={s.scanFolder || undefined}>
+                    <LoaderCircle class="spin" size={13} aria-hidden="true" />
+                    <span>{t("reading")}</span>
+                  </span>
+                </Show>
+              </div>
+            </div>
+            <div class="gallery-actions">
+              <TransferDialog model={vm} />
+              <button
+                class="refresh icon-button"
+                disabled={s.busy}
+                aria-label={t("refresh")}
+                title={t("refresh")}
+                onClick={() => void vm.discover(true)}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </header>
           <Show when={device()?.mounted}>
             <LibraryToolbar model={vm} />
           </Show>
@@ -275,21 +273,11 @@ export function LibraryPage() {
             <Show
               when={device()}
               fallback={
-                <div class="connection-scene">
-                  <div class="scene-credit" lang="en">
-                    Big Dipper · Hajime Mizuno
-                  </div>
-                  <div class="connection-card">
-                    <div class="connection-icon">
-                      <Smartphone size={25} aria-hidden="true" />
-                    </div>
-                    <h2>{t("connectTitle")}</h2>
-                    <p>{t("connectText")}</p>
-                    <button class="primary" onClick={openHelp}>
-                      <Usb size={16} />
-                      {t("how")}
-                    </button>
-                  </div>
+                <div class="empty">
+                  <Smartphone size={28} stroke-width={1.5} aria-hidden="true" />
+                  <h2>{t("connectTitle")}</h2>
+                  <p>{t("connectText")}</p>
+                  <button class="primary" onClick={openHelp}>{t("how")}</button>
                 </div>
               }
             >
@@ -297,7 +285,7 @@ export function LibraryPage() {
                 when={device()?.mounted}
                 fallback={
                   <div class="empty">
-                    <Smartphone />
+                    <Smartphone size={28} stroke-width={1.5} aria-hidden="true" />
                     <h2>{t("access")}</h2>
                     <p>{t("unlock")}</p>
                     <button class="primary" onClick={() => void vm.connect()}>
@@ -310,7 +298,7 @@ export function LibraryPage() {
                   when={vm.selection.length}
                   fallback={
                     <div class="empty">
-                      <Camera size={38} />
+                      <Camera size={28} stroke-width={1.5} aria-hidden="true" />
                       <h2>
                         {s.error
                           ? t("unavailable")
@@ -321,9 +309,6 @@ export function LibraryPage() {
                     </div>
                   }
                 >
-                  <p class="count">
-                    {t("files")} · {vm.selection.length}
-                  </p>
                   <MediaGrid
                     items={vm.selection}
                     count={vm.selection.length}
@@ -355,7 +340,7 @@ export function LibraryPage() {
       </main>
       <dialog
         ref={dialog}
-        classList={{ "viewer-dialog": Boolean(s.preview) }}
+        classList={{ "viewer-dialog": Boolean(s.preview), "help-dialog": help() }}
         aria-label={help() ? t("usb") : s.preview?.name || t("preview")}
         onClose={() => {
           if (dialog.open) return;

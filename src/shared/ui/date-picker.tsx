@@ -3,8 +3,9 @@ import { reaction } from "mobx";
 import { CalendarDays, X } from "lucide-solid";
 import flatpickr from "flatpickr";
 import { Russian } from "flatpickr/dist/l10n/ru";
-import "flatpickr/dist/themes/dark.css";
+import "flatpickr/dist/flatpickr.css";
 import { locale, t } from "../i18n";
+import "./date-picker.css";
 
 interface DatePickerProps {
   label: string;
@@ -45,13 +46,13 @@ export function DatePicker(props: DatePickerProps) {
     }, { fireImmediately: true });
     onCleanup(() => { stop(); dispose(); });
   });
-  return <div class="date-control">
-    <label><CalendarDays size={15} /><span>{props.label}</span>
+  return <div class="date-control" data-filled={props.value ? "" : undefined}>
+    <label><CalendarDays size={14} aria-hidden="true" /><span>{props.label}</span>
       <input ref={input} type="text" placeholder="—" />
     </label>
     <Show when={props.value}>
       <button type="button" aria-label={t("clearDate") + " · " + props.label}
-        onClick={() => props.onChange("")}><X size={14} /></button>
+        onClick={() => props.onChange("")}><X size={13} aria-hidden="true" /></button>
     </Show>
   </div>;
 }

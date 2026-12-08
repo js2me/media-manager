@@ -1,0 +1,76 @@
+.select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  text-align: start;
+}
+
+.select-trigger:not(:disabled):is(:hover, [data-expanded]) {
+  background: var(--wash);
+}
+
+.select-trigger > span,
+.select-trigger > svg {
+  color: var(--quiet);
+  flex: none;
+}
+
+.select-trigger > strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+.select-menu {
+  z-index: 20;
+  width: max-content;
+  min-width: min(var(--kb-popper-anchor-width, 0px), calc(100vw - 24px));
+  max-width: min(22rem, calc(100vw - 24px));
+  padding: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+
+.select-list {
+  max-height: min(16rem, calc(var(--kb-popper-content-available-height, 16rem) - 10px));
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  list-style: none;
+}
+
+.select-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  outline: none;
+  font-size: 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.select-item[data-highlighted] {
+  background: var(--wash);
+}
+
+.select-item[data-selected] {
+  font-weight: 650;
+}

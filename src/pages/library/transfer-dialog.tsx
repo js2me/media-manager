@@ -7,6 +7,7 @@ import type { LibraryModel } from "./model";
 
 import { Select } from "../../shared/ui/select";
 import { eventLabel } from "./events-nav";
+import "./transfer-dialog.css";
 
 type Destination = { path: string; disk: string };
 type Grouping = "original" | "month" | "type" | "events";
@@ -37,6 +38,7 @@ export function TransferDialog(props: { model: LibraryModel }) {
   const [error, setError] = createSignal<Message>();
   const [pending, setPending] = createSignal(false);
   const busy = () => job()?.status === "running";
+  const controlsDisabled = () => !profileReady() || pending();
   const state = props.model.state;
   const device = () => state.devices.find(d => d.id === state.selected);
   function clearTimer() { window.clearTimeout(timer); }
@@ -164,70 +166,79 @@ export function TransferDialog(props: { model: LibraryModel }) {
     catch { setError("transferError"); }
   }
   return <>
-    <button class="refresh transfer-open" onClick={open}><HardDriveDownload size={16}/>{t("transfer")}</button>
+    <button class="transfer-open" type="button" title={t("transfer")} aria-label={t("transfer")} onClick={open}>
+      <HardDriveDownload size={16} aria-hidden="true" />
+      <span>{t("transfer")}</span>
+    </button>
     <dialog ref={dialog} class="transfer-dialog" aria-labelledby="transfer-title" onClose={clearTimer}>
-      <button class="dismiss" aria-label={t("close")} onClick={() => dialog.close()}><X size={19}/></button>
-      <h2 id="transfer-title">{t("transfer")}</h2>
+      <div class="transfer-heading">
+        <h2 id="transfer-title">{t("transfer")}</h2>
+        <button class="dismiss" type="button" aria-label={t("close")} onClick={() => dialog.close()}><X size={18} aria-hidden="true" /></button>
+      </div>
       <Show when={!busy()}>
-        <p>{device()?.name} · {count()} / {state.total} {t("files")}</p>
-        <p>{t("transferHint")}</p>
-        <Show when={state.skipped}><p class="warning">{t("skipped")} · {state.skipped}</p></Show>
-        <label for="transfer-path">{t("destination")}</label>
-        <div class="folder-picker">
-          <input id="transfer-path" list="transfer-targets" value={path()} onInput={e => destinationChanged(e.currentTarget.value, 300)} />
-          <button class="refresh" disabled={pending()} onClick={browse}><FolderOpen size={16}/>{t("chooseFolder")}</button>
-        </div>
-        <datalist id="transfer-targets"><For each={choices()}>{d => <option value={d.path}/>}</For></datalist>
-        <Show when={restored()}><small>{t("restoredProfile")}</small></Show>
+        <p class="transfer-summary"><Show when={device()}>{d => <>{d().name} · </>}</Show>{count()} / {state.total} {t("files")}</p>
+        <p class="transfer-hint">{t("transferHint")}</p>
+        <Show when={state.skipped}><p class="transfer-warning">{t("skipped")} · {state.skipped}</p></Show>
+        <section class="transfer-destination">
+          <label for="transfer-path">{t("destination")}</label>
+          <div class="folder-picker">
+            <input id="transfer-path" list="transfer-targets" value={path()} onInput={e => destinationChanged(e.currentTarget.value, 300)} />
+            <button class="refresh" type="button" disabled={pending()} onClick={browse}><FolderOpen size={16} aria-hidden="true" />{t("chooseFolder")}</button>
+          </div>
+          <datalist id="transfer-targets"><For each={choices()}>{d => <option value={d.path}/>}</For></datalist>
+          <Show when={restored()}><small role="status">{t("restoredProfile")}</small></Show>
+        </section>
         <div class="transfer-columns">
-        <fieldset class="transfer-scope" disabled={!profileReady() || pending()}>
-          <legend>{t("sourceSelection")}</legend>
-          <Select label={t("sourceSelection")} options={["folders", "events"] as const}
-            value={months() === null ? "folders" : "events"} text={t}
-            onChange={mode => { setFolders(null); setMonths(mode === "events" ? [] : null); }} />
-          <Show when={months() === null}>
-          <label><input type="checkbox" checked={folders() === null} onChange={e => setFolders(e.currentTarget.checked ? null : [])} /> {t("allFolders")}</label>
-          <Show when={folders() !== null}>
-            <input type="search" aria-label={t("findFolder")} placeholder={t("findFolder")} value={search()} onInput={e => setSearch(e.currentTarget.value)} />
-            <div class="transfer-folder-list">
-              <For each={Array.from(new Set([...state.folders, ...(folders() ?? [])])).filter(f => f.toLowerCase().includes(search().toLowerCase()))}>{f =>
-                <label><input type="checkbox" checked={folders()?.includes(f)} onChange={e => setFolders(e.currentTarget.checked ? [...(folders() ?? []), f] : folders()?.filter(x => x !== f) ?? [])} />
-                  <span>{f === "." ? t("root") : f}</span><small>{props.model.folderCount(f)}</small></label>
-              }</For>
-            </div>
-          </Show>
-          </Show>
-          <Show when={months() !== null}>
-            <div class="transfer-folder-list">
-              <For each={[...new Set(state.months.filter(m => m !== "unknown").map(m => m.slice(0, 4)))]}>{year => {
-                const children = () => state.months.filter(m => m.startsWith(year + "-"));
-                return <details><summary>{year} · {props.model.eventCount(year)}</summary>
-                  {periodCheckbox(children, t("wholeYear"))}
-                  <For each={children()}>{m => periodCheckbox(() => [m], eventLabel(m, true))}</For>
-                </details>;
-              }}</For>
-              <Show when={state.months.includes("unknown")}>{periodCheckbox(() => ["unknown"], t("undated"))}</Show>
-            </div>
-          </Show>
-        </fieldset>
-        <fieldset class="transfer-scope transfer-layout" disabled={!profileReady() || pending()}>
-          <legend>{t("groupBy")}</legend>
-          <Select label={t("groupBy")} options={["original", "events", "month", "type"] as const}
-            value={grouping()} onChange={setGrouping}
-            text={key => t(({ original: "originalFolders", events: "eventLayout", month: "monthFolders", type: "typeFolders" } as const)[key])} />
-          <Show when={example()} fallback={<p>{t("selectFolders")}</p>}>{file =>
-            <dl class="transfer-example">
-              <dt>{t("sampleSource")}</dt>
-              <dd>{file().source}</dd>
-              <dt>{t("sampleDestination")}</dt>
-              <dd>{file().destination}<strong>{file().prefix}</strong>{file().archivePath}</dd>
-            </dl>
-          }</Show>
-        </fieldset>
+          <fieldset class="transfer-scope" disabled={controlsDisabled()}>
+            <legend>{t("sourceSelection")}</legend>
+            <Select label={t("sourceSelection")} options={["folders", "events"] as const}
+              value={months() === null ? "folders" : "events"} text={t} disabled={controlsDisabled()}
+              onChange={mode => { setFolders(null); setMonths(mode === "events" ? [] : null); }} />
+            <Show when={months() === null}>
+              <label class="transfer-option"><input type="checkbox" checked={folders() === null} onChange={e => setFolders(e.currentTarget.checked ? null : [])} /> {t("allFolders")}</label>
+              <Show when={folders() !== null}>
+                <input type="search" aria-label={t("findFolder")} placeholder={t("findFolder")} value={search()} onInput={e => setSearch(e.currentTarget.value)} />
+                <div class="transfer-folder-list">
+                  <For each={Array.from(new Set([...state.folders, ...(folders() ?? [])])).filter(f => f.toLowerCase().includes(search().toLowerCase()))}>{f =>
+                    <label><input type="checkbox" checked={folders()?.includes(f)} onChange={e => setFolders(e.currentTarget.checked ? [...(folders() ?? []), f] : folders()?.filter(x => x !== f) ?? [])} />
+                      <span>{f === "." ? t("root") : f}</span><small>{props.model.folderCount(f)}</small></label>
+                  }</For>
+                </div>
+              </Show>
+            </Show>
+            <Show when={months() !== null}>
+              <div class="transfer-folder-list">
+                <For each={[...new Set(state.months.filter(m => m !== "unknown").map(m => m.slice(0, 4)))]}>{year => {
+                  const children = () => state.months.filter(m => m.startsWith(year + "-"));
+                  return <details><summary>{year} · {props.model.eventCount(year)}</summary>
+                    {periodCheckbox(children, t("wholeYear"))}
+                    <For each={children()}>{m => periodCheckbox(() => [m], eventLabel(m, true))}</For>
+                  </details>;
+                }}</For>
+                <Show when={state.months.includes("unknown")}>{periodCheckbox(() => ["unknown"], t("undated"))}</Show>
+              </div>
+            </Show>
+          </fieldset>
+          <fieldset class="transfer-scope transfer-layout" disabled={controlsDisabled()}>
+            <legend>{t("groupBy")}</legend>
+            <Select label={t("groupBy")} options={["original", "events", "month", "type"] as const}
+              value={grouping()} onChange={setGrouping} disabled={controlsDisabled()}
+              text={key => t(({ original: "originalFolders", events: "eventLayout", month: "monthFolders", type: "typeFolders" } as const)[key])} />
+            <Show when={example()} fallback={<p class="transfer-hint">{t("selectFolders")}</p>}>{file =>
+              <dl class="transfer-example">
+                <dt>{t("sampleSource")}</dt>
+                <dd>{file().source}</dd>
+                <dt>{t("sampleDestination")}</dt>
+                <dd>{file().destination}<strong>{file().prefix}</strong>{file().archivePath}</dd>
+              </dl>
+            }</Show>
+          </fieldset>
         </div>
-        <label class="transfer-option"><input type="checkbox" disabled={!profileReady() || pending()} checked={move()} onChange={e => setMove(e.currentTarget.checked)} />{t("removeOriginals")}</label>
-        <button class="primary" disabled={pending() || state.busy || !count() || !profileReady()} onClick={start}>{t(move() ? "moveFiles" : "copyFiles")}</button>
-        <Show when={state.busy}><p>{t("scanRequired")}</p></Show>
+        <div class="transfer-actions">
+          <label class="transfer-option"><input type="checkbox" disabled={controlsDisabled()} checked={move()} onChange={e => setMove(e.currentTarget.checked)} />{t("removeOriginals")}</label>
+          <button class="primary" type="button" disabled={state.busy || !count() || controlsDisabled()} onClick={start}>{t(move() ? "moveFiles" : "copyFiles")}</button>
+        </div>
+        <Show when={state.busy}><p class="transfer-hint">{t("scanRequired")}</p></Show>
       </Show>
       <Show when={job()?.total ? job() : undefined}>{j => <section class="transfer-status" role="status">
         <strong>{t(j().status === "done" ? "transferDone" : j().status === "stopped" ? "transferStopped" : j().status === "failed" ? (j().error || "transferError") : j().phase === "removing" ? "removingVerified" : "transferBusy")}</strong>
@@ -236,9 +247,9 @@ export function TransferDialog(props: { model: LibraryModel }) {
         <p>{j().copied + j().matched} / {j().total} · {t("copied")} {j().copied} · {t("matched")} {j().matched} · {t("removed")} {j().removed}</p>
         <small>{j().file}</small>
         <Show when={j().detail}><p>{j().detail}</p></Show>
-        <Show when={busy()}><button class="refresh" onClick={stop}>{t("stopTransfer")}</button></Show>
+        <Show when={busy()}><button class="refresh" type="button" onClick={stop}>{t("stopTransfer")}</button></Show>
       </section>}</Show>
-      <Show when={error()}>{e => <p role="alert">{t(e())}</p>}</Show>
+      <Show when={error()}>{e => <p class="transfer-warning" role="alert">{t(e())}</p>}</Show>
     </dialog>
   </>;
 }

@@ -1,6 +1,7 @@
 import { Select as KSelect } from "@kobalte/core/select";
 import { Check, ChevronDown } from "lucide-solid";
 import type { JSX } from "solid-js";
+import "./select.css";
 
 interface SelectProps<T extends string> {
   label: string;
@@ -22,18 +23,18 @@ export function Select<T extends string>(props: SelectProps<T>) {
       onChange={(value) => { if (value !== null) props.onChange(value); }}
       disabled={props.disabled}
       placement="bottom-start"
-      gutter={5}
+      gutter={6}
       fitViewport
       itemComponent={({ item }) => (
         <KSelect.Item item={item} class="select-item">
           <KSelect.ItemLabel>{props.text(item.rawValue)}</KSelect.ItemLabel>
-          <KSelect.ItemIndicator><Check size={15} /></KSelect.ItemIndicator>
+          <KSelect.ItemIndicator><Check size={14} aria-hidden="true" /></KSelect.ItemIndicator>
         </KSelect.Item>
       )}
     >
-      <KSelect.Trigger ref={trigger} class="select-trigger" aria-label={props.label}>
+      <KSelect.Trigger ref={trigger} class="select-trigger" aria-label={`${props.label} · ${props.text(props.value)}`}>
         {props.icon}<span>{props.label}</span>
-        <strong>{props.text(props.value)}</strong><ChevronDown size={15} />
+        <strong>{props.text(props.value)}</strong><ChevronDown size={13} aria-hidden="true" />
       </KSelect.Trigger>
       <KSelect.Portal mount={trigger?.closest("dialog") ?? undefined}>
         <KSelect.Content class="select-menu">
